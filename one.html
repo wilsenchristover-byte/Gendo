@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Piket Kelas - Jadwal Harian</title>
+    <style>
+        :root {
+            --primary: #d1e9f6; /* Soft Blue */
+            --secondary: #748da6;
+            --bg: #f8fafc;
+            --text: #444;
+            --accent: #f28482;
+            --white: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            align-items: center; 
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: var(--white);
+            padding: 35px;
+            border-radius: 25px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.05);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        h2 { color: var(--secondary); margin-bottom: 25px; font-weight: 600; }
+
+        input[type="text"], input[type="password"], input[type="date"] {
+            width: 90%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 12px;
+            outline: none;
+            background: #fdfdfd;
+        }
+
+        button {
+            background-color: var(--secondary);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 15px;
+        }
+
+        .hidden { display: none; }
+
+        table { width: 100%; margin-top: 20px; border-collapse: separate; border-spacing: 0 10px; }
+        th { padding: 10px; border-bottom: 2px solid var(--primary); }
+        td { padding: 15px; background: #fcfcfc; border-radius: 0; }
+        tr td:first-child { border-radius: 10px 0 0 10px; }
+        tr td:last-child { border-radius: 0 10px 10px 0; }
+
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+        .sudah { background: #e2f4e3; color: #2d6a4f; }
+        .belum { background: #fff1f1; color: #c94c4c; }
+
+        .libur-msg {
+            margin-top: 30px;
+            padding: 20px;
+            background: #fff5e1;
+            color: #b08968;
+            border-radius: 15px;
+            font-weight: bold;
+        }
+
+        .logout-link {
+            display: block;
+            margin-top: 25px;
+            color: var(--accent);
+            text-decoration: none;
+            font-size: 0.85em;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Login -->
+    <div id="login-section">
+        <h2>Piket Login</h2>
+        <input type="text" id="username" placeholder="Username">
+        <input type="password" id="password" placeholder="Password">
+        <button onclick="login()">Masuk</button>
+    </div>
+
+    <!-- App -->
+    <div id="app-section" class="hidden">
+        <h2 id="welcome-msg">Dashboard</h2>
+        
+        <div style="text-align: left; margin-bottom: 5px; font-size: 0.8em; color: #888;">Pilih Tanggal:</div>
+        <input type="date" id="date-picker" onchange="renderTable()">
+
+        <div id="piket-content">
+            <table id="piket-table">
+                <thead>
+                    <tr>
+                        <th>Petugas</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="piket-body"></tbody>
+            </table>
+        </div>
+
+        <div id="libur-section" class="hidden">
+            <div class="libur-msg">🏝️ Tidak Ada Piket di Hari Libur</div>
+        </div>
+
+        <a class="logout-link" onclick="logout()">Keluar Aplikasi</a>
+    </div>
+</div>
+
+<script>
+    // Konfigurasi Nama per Hari (Senin=1, Selasa=2, dst)
+    const jadwalPiket = {
+        1: ["Ainel", "Aulia", "Wilsen"],      // Senin
+        2: ["Marcus", "Gaiza", "Alsyahif"],  // Selasa
+        3: ["Budi", "Citra", "Dewi"],        // Rabu
+        4: ["Eko", "Farhan", "Gita"],        // Kamis
+        5: ["Hadi", "Indra", "Joko"]         // Jumat
+    };
+
+    let currentUser = null;
+
+    // Set default tanggal hari ini
+    document.getElementById('date-picker').value = new Date().toISOString().split('T')[0];
+
+    function login() {
+        const user = document.getElementById('username').value;
+        const pass = document.getElementById('password').value;
+
+        if ((user === "Siswa" && pass === "Siswa123") || (user === "Admin" && pass === "Admin123")) {
+            currentUser = user;
+            document.getElementById('login-section').classList.add('hidden');
+            document.getElementById('app-section').classList.remove('hidden');
+            document.getElementById('welcome-msg').innerText = "Mode " + currentUser;
+            renderTable();
+        } else {
+            alert("Login Salah!");
+        }
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById('piket-body');
+        const selectedDate = new Date(document.getElementById('date-picker').value);
+        const dayOfWeek = selectedDate.getDay(); // 0=Minggu, 1=Senin...
+        
+        const content = document.getElementById('piket-content');
+        const libur = document.getElementById('libur-section');
+
+        // Cek apakah hari Sabtu (6) atau Minggu (0)
+        if (dayOfWeek === 0 || dayOfWeek === 6) {
+            content.classList.add('hidden');
+            libur.classList.remove('hidden');
+            return;
+        } else {
+            content.classList.remove('hidden');
+            libur.classList.add('hidden');
+        }
+
+        const daftarPetugas = jadwalPiket[dayOfWeek] || [];
+        const storageKey = 'piket_data_' + document.getElementById('date-picker').value;
+        let statusData = JSON.parse(localStorage.getItem(storageKey)) || {};
+
+        tbody.innerHTML = "";
+
+        daftarPetugas.forEach(nama => {
+            let tr = document.createElement('tr');
+            let tdNama = document.createElement('td');
+            tdNama.innerHTML = `<b>${nama}</b>`;
+            
+            let tdStatus = document.createElement('td');
+            let isChecked = statusData[nama] || false;
+
+            if (currentUser === "Admin") {
+                let cb = document.createElement('input');
+                cb.type = "checkbox";
+                cb.checked = isChecked;
+                cb.onchange = () => {
+                    statusData[nama] = cb.checked;
+                    localStorage.setItem(storageKey, JSON.stringify(statusData));
+                };
+                tdStatus.appendChild(cb);
+            } else {
+                let span = document.createElement('span');
+                span.className = "status-badge " + (isChecked ? "sudah" : "belum");
+                span.innerText = isChecked ? "Sudah" : "Belum";
+                tdStatus.appendChild(span);
+            }
+
+            tr.appendChild(tdNama);
+            tr.appendChild(tdStatus);
+            tbody.appendChild(tr);
+        });
+    }
+
+    function logout() { location.reload(); }
+</script>
+
+</body>
+</html>
